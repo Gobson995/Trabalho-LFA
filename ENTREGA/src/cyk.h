@@ -9,3 +9,4 @@ extern double tempo;
 
 int cyk(int mostrar);
 void imprime_arvore(int a, int r, int s, int nivel);
+void libera_cyk(void);

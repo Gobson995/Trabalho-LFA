@@ -20,7 +20,21 @@ Como usar (Windows, com gcc no PATH)
     -p  CYK passo a passo
     -a  arvore de derivacao
 
-Linux
+macOS / Linux (com make e um compilador C)
   cd src
-  gcc -Wall -O2 -o main main.c gramatica.c cyk.c lex.yy.c
-  ./main -a ../testes/validos/01_teste_professor.pas
+  make                 compila (nao precisa ter flex instalado)
+  make test            roda os 5 testes e confere os resultados
+  make demo            reconhece o teste.pas do professor e mostra a arvore
+  make passos          mostra conversao para FNC, CYK e arvore no exemplo pequeno
+
+  Ou, depois de "make":
+  ./main [-g] [-p] [-a] arquivo.pas
+
+O flex so e necessario para regerar lex.yy.c depois de alterar pascal.l: make flex
+
+Diagnostico sintatico (documentado no relatorio PDF, secao 4)
+  A rejeicao sintatica agora inclui linha, lexema e terminais esperados.
+  O CYK decide a rejeicao; diagnostico.c usa Earley com a mesma FNC apenas
+  para localizar onde a sequencia deixou de poder continuar.
+  A lista de esperados mostra alternativas gramaticais, nao uma correcao unica.
+  Consulte src/LEIAME.txt para os detalhes e o comando de compilacao atualizado.

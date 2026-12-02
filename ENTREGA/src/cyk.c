@@ -140,3 +140,10 @@ void imprime_arvore(int a, int r, int s, int nivel) {
         }
     }
 }
+
+void libera_cyk(void) {
+    free(tabela);
+    free(ocupada);
+    tabela = NULL;
+    ocupada = NULL;
+}

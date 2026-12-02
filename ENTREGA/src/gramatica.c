@@ -21,12 +21,13 @@ int nprod2 = 0;
 int fecho[MAX_SIMB][MAX_SIMB];
 int ncascata = 0;
 
-int busca_simbolo(char nome[]) {
-    for (int i = 0; i < nsimb; i++) {
-        if (strcmp(simbolos[i], nome) == 0) return i;
+int busca_simbolo(char nome[]){
+
+    for(int i = 0; i < nsimb; i++){
+        if(strcmp(simbolos[i], nome) == 0) return i;
     }
 
-    if (nsimb == MAX_SIMB) {
+    if(nsimb == MAX_SIMB){
         printf("Simbolos demais na gramatica\n");
         exit(2);
     }
@@ -73,9 +74,11 @@ void copia_producoes() {
     nprod = 0;
 }
 
-void le_gramatica(char arquivo[]) {
+void le_gramatica(char arquivo[]){
+
     FILE *f = fopen(arquivo, "r");
-    if (f == NULL) {
+
+    if(f == NULL){
         printf("Nao foi possivel abrir %s\n", arquivo);
         exit(2);
     }
@@ -83,11 +86,12 @@ void le_gramatica(char arquivo[]) {
     char linha[500];
     int a = -1;
 
-    while (fgets(linha, 500, f) != NULL) {
-        char *palavra = strtok(linha, " \t\r\n");
-        if (palavra == NULL) continue;
+    while(fgets(linha, 500, f) != NULL){
 
-        if (strcmp(palavra, "|") != 0) {
+        char *palavra = strtok(linha, " \t\r\n");
+        if(palavra == NULL) continue;
+
+        if(strcmp(palavra, "|") != 0){
             a = busca_simbolo(palavra);
             strtok(NULL, " \t\r\n");
         }
@@ -96,8 +100,8 @@ void le_gramatica(char arquivo[]) {
         int n = 0;
 
         palavra = strtok(NULL, " \t\r\n");
-        while (palavra != NULL) {
-            if (strcmp(palavra, "|") == 0) {
+        while (palavra != NULL){
+            if(strcmp(palavra, "|") == 0) {
                 add_producao(a, d, n);
                 n = 0;
             } else if (strcmp(palavra, "&") != 0) {
@@ -345,7 +349,7 @@ void tira_inuteis(int mostrar) {
 
 int variavel_do_terminal(int t) {
     char nome[30];
-    sprintf(nome, "T(%s)", simbolos[t]);
+    snprintf(nome, sizeof(nome), "T(%s)", simbolos[t]);
 
     int antes = nsimb;
     int v = busca_simbolo(nome);
@@ -364,7 +368,7 @@ int acha_ou_cria(int b, int c) {
 
     char nome[30];
     ncascata++;
-    sprintf(nome, "C%d", ncascata);
+    snprintf(nome, sizeof(nome), "C%d", ncascata);
 
     int v = busca_simbolo(nome);
     auxiliar[v] = 1;

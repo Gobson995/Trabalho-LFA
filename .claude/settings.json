@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(md5 ENTREGA/Relatorio-LFA.pdf TUDO/Relatorio.pdf TUDO/relatorio/relatorio.pdf)",
+      "Bash(pdfinfo ENTREGA/Relatorio-LFA.pdf)"
+    ]
+  }
+}

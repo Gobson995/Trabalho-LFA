@@ -1,4 +1,5 @@
 main.exe
+.DS_Store
 main
 *.o
 passo_a_passo.txt

@@ -11,10 +11,10 @@ Reconhecedor da linguagem miniPascal (UDESC, Linguagens Formais e Autômatos, pr
 | Pasta | Conteúdo |
 |---|---|
 | `ENTREGA/` | **tudo o que vai para o professor**: relatório em PDF, código e testes |
-| `ENTREGA/src/` | código em C, gramática, `.bat` para compilar e rodar |
+| `ENTREGA/src/` | código em C, gramática, `Makefile` e scripts `.bat` |
 | `ENTREGA/testes/` | 3 programas válidos, 2 inválidos e o script de teste |
-| `relatorio/` | fonte do relatório (`relatorio.tex`), dados e script do gráfico de desempenho |
-| `base_professor/` | arquivos originais enviados pelo professor |
+| `TUDO/relatorio/` | fonte do relatório (`relatorio.tex`), dados e script do gráfico de desempenho |
+| `TUDO/base_professor/` | arquivos originais enviados pelo professor |
 
 ## Uso rápido (Windows)
 
@@ -27,5 +27,17 @@ cd ..\testes
 rodar_testes.bat
 ```
 
-Para regerar o PDF: `tectonic relatorio/relatorio.tex` (ou compilar no Overleaf) e copiar para
+Para regerar o PDF: `tectonic TUDO/relatorio/relatorio.tex` (ou compilar no Overleaf) e copiar para
 `ENTREGA/Relatorio-LFA.pdf`.
+
+## Uso rápido (macOS/Linux)
+
+```sh
+cd ENTREGA/src
+make
+make test
+make demo
+make passos
+```
+
+O `lex.yy.c` já está incluído. Use `make flex` apenas se alterar `pascal.l`.
