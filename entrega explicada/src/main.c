@@ -1,140 +1,271 @@
 /*
- * O COORDENADOR: recebe o pedido, carrega as regras, chama o léxico e o CYK.
- * Leia em ordem. Quando aparecer ENTRE, siga a função indicada e volte à linha da chamada.
- * Os comentários [original Lx] usam a numeração da cópia de ENTREGA no momento deste estudo.
+ * main.c - O MAESTRO DO PROGRAMA (leia este arquivo primeiro)
+ *
+ * Este arquivo não reconhece nada sozinho. Ele chama as etapas na ordem certa:
+ *
+ *   1. le as opções -g -p -a e o nome do arquivo .pas
+ *   2. lê gramatica.txt e converte para a Forma Normal de Chomsky  (gramatica.c)
+ *   3. lê o .pas token por token                                   (flex, lex.yy.c)
+ *   4. roda o CYK sobre a sequência de tokens                      (cyk.c)
+ *   5. se aceitou: imprime a árvore, se -a foi pedido              (cyk.c)
+ *      se rejeitou: mostra onde está o erro                        (diagnostico.c)
+ *
+ * Como ler os comentários: o número entre colchetes, como [38], é a linha do mesmo
+ * código em ENTREGA/src/main.c. O comentário explica a linha que vem logo ABAIXO dele.
  */
 
-#include <stdio.h> // [original L1] Ferramentas de entrada/saída: FILE, fopen, fgets, fclose e printf.
-#include <string.h> // [original L2] Ferramentas de texto: strcmp compara, strcpy copia, strtok separa em pedaços.
-#include <ctype.h> // [original L3] Ferramenta tolower: converte uma letra para minúscula.
-#include "tokens.h" // [original L4] Lê as declarações dos números de categorias devolvidas pelo léxico.
-#include "gramatica.h" // [original L5] Lê as declarações do cadastro, das fichas e das funções implementadas em gramatica.c.
-#include "cyk.h" // [original L6] Lê as declarações da entrada em tokens e das funções do CYK.
-#include "diagnostico.h" // [original L7] Lê a declaração da função de diagnóstico complementar.
+// [1] Biblioteca de entrada e saída: printf, fopen, fclose e o tipo FILE.
+#include <stdio.h>
+// [2] Biblioteca de textos: strcmp (compara), strcpy e strncpy (copiam).
+#include <string.h>
+// [3] Só para usar tolower, que transforma uma letra em minúscula.
+#include <ctype.h>
+// [4] Números dos tipos de token (T_PALAVRA, T_ID...) que o léxico devolve.
+#include "tokens.h"
+// [5] Variáveis e funções da gramática, que estão implementadas em gramatica.c.
+#include "gramatica.h"
+// [6] Variáveis e funções do CYK, que estão implementadas em cyk.c.
+#include "cyk.h"
+// [7] Função de diagnóstico de erro, que está em diagnostico.c.
+#include "diagnostico.h"
 
-extern FILE *yyin; // [original L9] O arquivo lido pelo analisador existe em lex.yy.c; extern apenas o declara aqui.
-extern char *yytext; // [original L10] Texto reconhecido pelo último yylex; aponta para o conteúdo controlado pelo FLEX.
-extern int yylineno; // [original L11] Número de linha atualizado pelo analisador gerado pelo FLEX.
-int yylex(void); // [original L12] Declara a função gerada pelo FLEX; só executa quando aparece uma chamada yylex().
-int yylex_destroy(void); // [original L13] Declara a função de limpeza dos recursos internos do analisador.
+// [9] extern = "esta variável existe em outro arquivo". yyin é o arquivo que o flex lê (está em
+//      lex.yy.c).
+extern FILE *yyin;
+// [10] yytext é o texto exato do último token lido. Ex.: "begin" ou "x".
+extern char *yytext;
+// [11] yylineno é a linha atual do .pas. O flex conta sozinho por causa do %option yylineno.
+extern int yylineno;
+// [12] yylex é a função gerada pelo flex: cada chamada devolve o próximo token (ou 0 no fim do
+//      arquivo).
+int yylex(void);
+// [13] yylex_destroy libera a memória interna do flex.
+int yylex_destroy(void);
 
-int main (int argc, char *argv[]){ // [original L15] O coordenador começa aqui. argc conta os textos do comando; argv guarda cada texto.
+/*
+ * FUNÇÃO main - ponto de entrada
+ *
+ * VALOR QUE DEVOLVE: 0 = arquivo aceito, 1 = arquivo rejeitado, 2 = erro de uso (sem arquivo,
+ * arquivo que não abre, tokens demais). O make test usa esses números para conferir os testes.
+ *
+ * PARA FALAR: "O main junta as etapas: prepara a gramática, transforma o arquivo em tokens,
+ * roda o CYK e mostra o resultado."
+ */
+// [15] argc = quantos textos foram digitados no comando. argv = esses textos. Em "./main -a
+//      x.pas", argc = 3.
+int main (int argc, char *argv[]){
 
-    int mostrar_gramatica = 0; // [original L17] Interruptor -g desligado: 0 = não mostrar; 1 = mostrar as regras e suas transformações.
-    int passo_a_passo = 0; // [original L18] Interruptor -p desligado: controla a explicação de cada passo do CYK.
-    int mostrar_arvore = 0; // [original L19] Interruptor -a desligado: controla a impressão de uma árvore da entrada aceita.
-    char *arquivo = NULL; // [original L20] Etiqueta ainda vazia para o nome do arquivo Pascal; não cria nem abre arquivo.
-    int linhas[MAX_TOKENS]; // [original L21] Caderno: linhas[i] guardará a linha de origem do token i, para o diagnóstico.
+    // [17] Vira 1 se o usuário digitar -g (mostrar a conversão da gramática).
+    int mostrar_gramatica = 0;
+    // [18] Vira 1 se o usuário digitar -p (mostrar o CYK passo a passo).
+    int passo_a_passo = 0;
+    // [19] Vira 1 se o usuário digitar -a (mostrar a árvore de derivação).
+    int mostrar_arvore = 0;
+    // [20] Nome do arquivo .pas. Começa NULL, que quer dizer "ainda não informado".
+    char *arquivo = NULL;
+    // [21] linhas[i] = em que linha do .pas estava o token i. Só serve para a mensagem de erro.
+    int linhas[MAX_TOKENS];
 
-    for(int i = 1; i < argc; i++){ // [original L23] Percorre os textos digitados; começa em 1 porque argv[0] é o nome do executável.
-        if(strcmp(argv[i], "-g") == 0) mostrar_gramatica = 1; // [original L24] Se o texto é -g, liga o interruptor da gramática; strcmp retorna 0 para textos iguais.
-        else if(strcmp(argv[i], "-p") == 0) passo_a_passo = 1; // [original L25] Se o texto é -p, liga os detalhes do CYK.
-        else if(strcmp(argv[i], "-a") == 0) mostrar_arvore = 1; // [original L26] Se o texto é -a, pede também a árvore.
-        else arquivo = argv[i]; // [original L27] Guarda este texto como nome do arquivo; se houver vários nomes, fica o último.
-    } // [original L28] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+    // [23] Percorre o que foi digitado. Começa em 1 porque argv[0] é o próprio nome do programa.
+    for(int i = 1; i < argc; i++){
+        // [24] strcmp devolve 0 quando os textos são IGUAIS. Se for "-g", liga a opção.
+        if(strcmp(argv[i], "-g") == 0) mostrar_gramatica = 1;
+        // [25] Se for "-p", liga o passo a passo.
+        else if(strcmp(argv[i], "-p") == 0) passo_a_passo = 1;
+        // [26] Se for "-a", liga a árvore.
+        else if(strcmp(argv[i], "-a") == 0) mostrar_arvore = 1;
+        // [27] Qualquer outro texto é tratado como o nome do arquivo.
+        else arquivo = argv[i];
+    } // fim: for(int i = 1; i < argc; i++)
 
-    if(arquivo == NULL){ // [original L30] Se a etiqueta do arquivo ficou vazia, falta informar o que será analisado.
-        printf("Uso: main [-g] [-p] [-a] arquivo.pas\n"); // [original L31] Explica como escrever o comando caso o usuário não tenha informado arquivo.
-        printf("  -g  mostra a conversao da gramatica para a FNC\n"); // [original L32] Escreve esta informação na tela. %s recebe texto; %d recebe inteiro; \n é quebra de linha.
-        printf("  -p  mostra o CYK passo a passo\n"); // [original L33] Escreve esta informação na tela. %s recebe texto; %d recebe inteiro; \n é quebra de linha.
-        printf("  -a  mostra a arvore de derivacao\n"); // [original L34] Escreve esta informação na tela. %s recebe texto; %d recebe inteiro; \n é quebra de linha.
-        return 2; // [original L35] Encerra por problema de uso, limite ou abertura de arquivo, não por uma frase Pascal inválida.
-    } // [original L36] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+    // [30] Ninguém informou arquivo?
+    if(arquivo == NULL){
+        // [31] Então mostra como o programa deve ser usado...
+        printf("Uso: main [-g] [-p] [-a] arquivo.pas\n");
+        // [32] ...explica a opção -g...
+        printf("  -g  mostra a conversao da gramatica para a FNC\n");
+        // [33] ...explica a opção -p...
+        printf("  -p  mostra o CYK passo a passo\n");
+        // [34] ...explica a opção -a...
+        printf("  -a  mostra a arvore de derivacao\n");
+        // [35] ...e termina com código 2 (erro de uso, não é rejeição da linguagem).
+        return 2;
+    } // fim: if(arquivo == NULL)
 
-    le_gramatica("gramatica.txt"); // [original L38] ENTRE em gramatica.c > le_gramatica: carrega as fichas de regras. Ao retornar, continue aqui.
+    // [38] ETAPA 1: lê as 92 produções de gramatica.txt para a memória. (vá para gramatica.c,
+    //      le_gramatica)
+    le_gramatica("gramatica.txt");
 
-    if(mostrar_gramatica){ // [original L40] Só abre esta vitrine se -g foi solicitado; as regras são carregadas mesmo sem -g.
-        printf("GRAMATICA ORIGINAL\n"); // [original L41] Escreve esta informação na tela. %s recebe texto; %d recebe inteiro; \n é quebra de linha.
-        imprime_gramatica(); // [original L42] ENTRE em gramatica.c > imprime_gramatica: exibe as regras atualmente na memória.
-    } // [original L43] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+    // [40] Com -g, mostra a gramática como foi escrita, antes de qualquer transformação.
+    if(mostrar_gramatica){
+        // [41] Título que aparece na tela.
+        printf("GRAMATICA ORIGINAL\n");
+        // [42] Imprime as 37 variáveis e 92 produções originais.
+        imprime_gramatica();
+    } // fim: if(mostrar_gramatica)
 
-    tira_vazias(mostrar_gramatica); // [original L45] ENTRE em gramatica.c > tira_vazias: cria alternativas sem os símbolos que podem desaparecer.
-    tira_unitarias(mostrar_gramatica); // [original L46] ENTRE em gramatica.c > tira_unitarias: resolve atalhos A -> B copiando regras úteis.
-    tira_inuteis(mostrar_gramatica); // [original L47] ENTRE em gramatica.c > tira_inuteis: retira fichas que não ajudam a gerar uma entrada.
-    converte_fnc(mostrar_gramatica); // [original L48] ENTRE em gramatica.c > converte_fnc: divide receitas longas em pares para o CYK.
+    // [45] ETAPA 2a: tira as produções vazias (A -> &). De 92 para 108 produções.
+    tira_vazias(mostrar_gramatica);
+    // [46] ETAPA 2b: tira as produções unitárias (A -> B). De 108 para 228 produções.
+    tira_unitarias(mostrar_gramatica);
+    // [47] ETAPA 2c: tira os símbolos inúteis. De 37 para 28 variáveis e de 228 para 204
+    //      produções.
+    tira_inuteis(mostrar_gramatica);
+    // [48] ETAPA 2d: converte para a FNC, que o CYK exige. Fica com 118 variáveis e 294 produções.
+    //      A conversão acontece SEMPRE; o -g só decide se ela aparece na tela.
+    converte_fnc(mostrar_gramatica);
 
-    yyin = fopen(arquivo, "r"); // [original L50] Abre o Pascal para leitura e entrega ao léxico por yyin; não é o arquivo da gramática.
+    // [50] ETAPA 3: abre o .pas para leitura e entrega ao flex, guardando em yyin.
+    yyin = fopen(arquivo, "r");
 
-    if(yyin == NULL){ // [original L52] Se a abertura do Pascal falhou, entra no tratamento de erro.
-        printf("Nao foi possivel abrir %s\n", arquivo); // [original L53] Informa qual arquivo não pôde ser aberto.
-        return 2; // [original L54] Encerra por problema de uso, limite ou abertura de arquivo, não por uma frase Pascal inválida.
-    } // [original L55] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+    // [52] fopen devolve NULL quando não consegue abrir (nome errado, por exemplo).
+    if(yyin == NULL){
+        // [53] Avisa qual arquivo não abriu.
+        printf("Nao foi possivel abrir %s\n", arquivo);
+        // [54] Termina com 2: é erro de operação, não rejeição.
+        return 2;
+    } // fim: if(yyin == NULL)
 
-    printf("ANALISE LEXICA\n"); // [original L57] Escreve esta informação na tela. %s recebe texto; %d recebe inteiro; \n é quebra de linha.
-    int token = yylex(); // [original L58] ENTRE no analisador gerado em lex.yy.c: lê o primeiro token segundo pascal.l.
-    while(token != 0){ // [original L59] Processa um token por rodada; 0 é o sinal de fim do arquivo, não um token comum.
+    // [57] Título da lista de tokens na tela.
+    printf("ANALISE LEXICA\n");
+    // [58] Pede o PRIMEIRO token ao flex.
+    int token = yylex();
+    // [59] Repete enquanto houver token. O flex devolve 0 no fim do arquivo.
+    while(token != 0){
 
-        if(token == T_ERRO){ // [original L61] O porteiro léxico encontrou um caractere não reconhecido; rejeita antes do CYK.
-            printf("\nErro lexico na linha %d: '%s' nao pertence a linguagem\n", yylineno, yytext); // [original L62] Mostra a linha e o texto que o léxico devolveu como erro.
-            printf("REJEITADA\n"); // [original L63] Mostra a rejeição na tela; esta impressão não decide o resultado sozinha.
-            yylex_destroy(); // [original L64] Libera a memória interna do analisador FLEX; não fecha o FILE aberto pelo main.
-            fclose(yyin); // [original L65] Fecha o arquivo Pascal que abrimos para leitura.
-            return 1; // [original L66] Encerra o programa avisando ao terminal: entrada rejeitada.
-        } // [original L67] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+        // [61] T_ERRO = o flex achou um caractere que não existe na linguagem, como @.
+        if(token == T_ERRO){
+            // [62] Mostra a linha e o caractere errado.
+            printf("\nErro lexico na linha %d: '%s' nao pertence a linguagem\n", yylineno, yytext);
+            // [63] ERRO LÉXICO: rejeita aqui mesmo, o CYK nem chega a rodar.
+            printf("REJEITADA\n");
+            // [64] Fecha o arquivo .pas. Tem que ser ANTES do yylex_destroy, que zera o yyin.
+            fclose(yyin);
+            // [65] Libera a memória do flex.
+            yylex_destroy();
+            // [66] Termina com 1 = rejeitado.
+            return 1;
+        } // fim: if(token == T_ERRO)
 
-        char nome[30]; // [original L69] Etiqueta para o terminal da gramática que representará este token.
-        if(token == T_PALAVRA){ // [original L70] Uma palavra reservada mantém seu nome, por exemplo begin.
-            int i; // [original L71] Contador de letras da palavra, diferente do contador de argumentos lá do início.
-            for(i = 0; yytext[i] != '\0'; i++) nome[i] = tolower(yytext[i]); // [original L72] Copia letra por letra em minúsculas; o laço termina no marcador de fim do texto.
-            nome[i] = '\0'; // [original L73] Coloca o marcador de fim da palavra copiada; não é o caractere '0'.
-        } // [original L74] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+        // [69] nome = nome do TERMINAL da gramática que corresponde a este token.
+        char nome[30];
+        // [70] Palavra reservada (begin, if, integer...): o terminal é a própria palavra, em
+        //      minúsculas.
+        if(token == T_PALAVRA){
+            // [71] Posição da letra que está sendo copiada.
+            int i;
+            // [72] Copia letra por letra em minúscula, até o fim do texto. Assim BEGIN vira
+            //      "begin", igual na gramática.
+            for(i = 0; yytext[i] != '\0'; i++) nome[i] = tolower(yytext[i]);
+            // [73] Todo texto em C termina com '\0'. Sem isso o C não saberia onde a palavra
+            //      acaba.
+            nome[i] = '\0';
+        } // fim: if(token == T_PALAVRA)
 
-        if(token == T_SIMBOLO) strcpy(nome, yytext); // [original L76] Pontuação mantém seu texto: := continua :=, e ; continua ;.
-        if(token == T_ID) strcpy(nome, "id"); // [original L77] Qualquer nome de variável vira a categoria id; o nome original será guardado separadamente.
-        if(token == T_INTEIRO) strcpy(nome, "num_int"); // [original L78] Exemplo: 42 vira o terminal num_int.
-        if(token == T_REAL) strcpy(nome, "num_real"); // [original L79] Exemplo: 0.75 vira o terminal num_real.
-        if(token == T_TEXTO) strcpy(nome, "texto"); // [original L80] Uma string entre apóstrofos vira o terminal texto.
+        // [76] Símbolo (; := + ...): o terminal é o próprio símbolo.
+        if(token == T_SIMBOLO) strcpy(nome, yytext);
+        // [77] Identificador: qualquer nome (x, soma, var1) vira o terminal "id". Para a sintaxe,
+        //      tanto faz qual é o nome.
+        if(token == T_ID) strcpy(nome, "id");
+        // [78] Número inteiro: 10 vira "num_int".
+        if(token == T_INTEIRO) strcpy(nome, "num_int");
+        // [79] Número real: 0.75 vira "num_real".
+        if(token == T_REAL) strcpy(nome, "num_real");
+        // [80] Texto entre apóstrofos: 'oi' vira "texto".
+        if(token == T_TEXTO) strcpy(nome, "texto");
 
-        if(ntokens == MAX_TOKENS){ // [original L82] Evita escrever além do caderno de tokens, cujo limite é 2000.
+        // [82] Já tem 2000 tokens guardados? Não cabe mais.
+        if(ntokens == MAX_TOKENS){
 
-            printf("Arquivo muito grande\n"); // [original L84] Escreve esta informação na tela. %s recebe texto; %d recebe inteiro; \n é quebra de linha.
-            yylex_destroy(); // [original L85] Libera a memória interna do analisador FLEX; não fecha o FILE aberto pelo main.
-            fclose(yyin); // [original L86] Fecha o arquivo Pascal que abrimos para leitura.
-            return 2; // [original L87] Encerra por problema de uso, limite ou abertura de arquivo, não por uma frase Pascal inválida.
+            // [84] Avisa o limite.
+            printf("Arquivo muito grande\n");
+            // [85] Fecha o arquivo (antes do yylex_destroy).
+            fclose(yyin);
+            // [86] Libera a memória do flex.
+            yylex_destroy();
+            // [87] Termina com 2: o limite é do programa, não da linguagem.
+            return 2;
 
-        } // [original L89] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+        } // fim: if(ntokens == MAX_TOKENS)
 
-        palavra[ntokens] = busca_simbolo(nome); // [original L91] ENTRE em gramatica.c > busca_simbolo: palavra[] guarda o código numérico deste terminal.
-        strncpy(lexema[ntokens], yytext, 99); // [original L92] Guarda até 99 caracteres do texto original para mostrar depois; o vetor global começou zerado.
-        linhas[ntokens] = yylineno; // [original L93] Anota a linha que o FLEX informou para este token.
-        printf("  %3d  linha %3d  %-10s %s\n", ntokens + 1, yylineno, nome, yytext); // [original L94] Escreve esta informação na tela. %s recebe texto; %d recebe inteiro; \n é quebra de linha.
-        ntokens++; // [original L95] Conta o token que acabou de ser guardado; a próxima posição livre muda.
+        // [91] Guarda o CÓDIGO do terminal. É este vetor palavra[] que o CYK vai reconhecer: é o w
+        //      da teoria.
+        palavra[ntokens] = busca_simbolo(nome);
+        // [92] Guarda o texto original (até 99 letras), para a árvore mostrar "id  x" e não só
+        //      "id".
+        strncpy(lexema[ntokens], yytext, 99);
+        // [93] Guarda a linha deste token, para a mensagem de erro.
+        linhas[ntokens] = yylineno;
+        // [94] Mostra na tela: número do token, linha, terminal e texto original. Ex.: "1  linha 1
+        //      id  x".
+        printf("  %3d  linha %3d  %-10s %s\n", ntokens + 1, yylineno, nome, yytext);
+        // [95] Um token a mais guardado.
+        ntokens++;
 
-        token = yylex(); // [original L97] Pede o próximo token. Depois volta à condição do while, sem reler o primeiro token.
-    } // [original L98] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+        // [97] Pede o PRÓXIMO token e volta para o while.
+        token = yylex();
+    } // fim: while(token != 0)
 
-    int linha_fim = yylineno; // [original L100] Guarda a linha do fim do arquivo antes de desmontar o léxico.
-    yylex_destroy(); // [original L101] Libera a memória interna do analisador FLEX; não fecha o FILE aberto pelo main.
-    fclose(yyin); // [original L102] Fecha o arquivo Pascal que abrimos para leitura.
+    // [100] Guarda a última linha do arquivo antes de desmontar o flex. Serve para "fim do arquivo
+    //      inesperado".
+    int linha_fim = yylineno;
+    // [101] Fecha o .pas. Vem ANTES do yylex_destroy, porque ele coloca NULL em yyin.
+    fclose(yyin);
+    // [102] Libera a memória do flex.
+    yylex_destroy();
 
-    if(ntokens == 0){ // [original L104] Nenhum token chegou: arquivo vazio ou contendo apenas comentários/espaços.
+    // [104] Arquivo vazio, ou só com espaços e comentários?
+    if(ntokens == 0){
 
-        printf("Arquivo vazio\nREJEITADA\n"); // [original L106] Mostra a rejeição na tela; esta impressão não decide o resultado sozinha.
-        diagnostico_sintatico(linhas, linha_fim); // [original L107] ENTRE em diagnostico.c: procura onde a leitura sintática parou e as continuações possíveis.
-        return 1; // [original L108] Encerra o programa avisando ao terminal: entrada rejeitada.
+        // [106] A palavra vazia não pertence à linguagem, porque Programa não é anulável.
+        printf("Arquivo vazio\nREJEITADA\n");
+        // [107] Mostra com o que um programa poderia começar.
+        diagnostico_sintatico(linhas, linha_fim);
+        // [108] Termina com 1 = rejeitado.
+        return 1;
 
-    } // [original L110] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+    } // fim: if(ntokens == 0)
 
-    printf("\nALGORITMO CYK\n"); // [original L112] Escreve esta informação na tela. %s recebe texto; %d recebe inteiro; \n é quebra de linha.
-    int aceita = cyk(passo_a_passo); // [original L113] ENTRE em cyk.c > cyk: decide pela tabela se Programa gera a sequência inteira.
-    printf("%d tokens, %ld combinacoes (s, r, k), %ld com as duas celulas preenchidas, %.1f ms\n", ntokens, combinacoes, combinacoes_uteis, tempo); // [original L114] Mostra quantidade de tokens, contagens e tempo; não altera os dados do algoritmo.
+    // [112] Título da etapa do CYK.
+    printf("\nALGORITMO CYK\n");
+    // [113] ETAPA 4: roda o CYK. Devolve 1 se a sequência de tokens pertence à linguagem e 0 se
+    //      não pertence.
+    int aceita = cyk(passo_a_passo);
+    // [114] Resumo. Ex. real do teste do professor: 72 tokens, 62196 combinações, 481 com as duas
+    //      células preenchidas.
+    printf("%d tokens, %ld combinacoes (s, r, k), %ld com as duas celulas preenchidas, %.1f ms\n", ntokens, combinacoes, combinacoes_uteis, tempo);
 
-    if(aceita){ // [original L116] Valor diferente de 0 significa que o símbolo inicial foi encontrado na célula final.
-        printf("ACEITA: Programa pertence a V[1][%d]\n", ntokens); // [original L117] Mostra a aceitação que já foi decidida pelo algoritmo.
-    }  // [original L118] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
-    else{ // [original L119] Executa o caminho contrário ao if anterior.
-        printf("REJEITADA: Programa nao pertence a V[1][%d]\n", ntokens); // [original L120] Mostra a rejeição na tela; esta impressão não decide o resultado sozinha.
-        libera_cyk(); // [original L121] ENTRE em cyk.c > libera_cyk: devolve a memória da tabela ao sistema.
-        diagnostico_sintatico(linhas, linha_fim); // [original L122] ENTRE em diagnostico.c: procura onde a leitura sintática parou e as continuações possíveis.
-        return 1; // [original L123] Encerra o programa avisando ao terminal: entrada rejeitada.
-    } // [original L124] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+    // [116] O CYK aceitou?
+    if(aceita){
+        // [117] Programa está na célula V[1][n], a que representa a entrada INTEIRA. Por isso
+        //      aceita.
+        printf("ACEITA: Programa pertence a V[1][%d]\n", ntokens);
+    } // fim: if(aceita)
+    // [119] O CYK rejeitou.
+    else{
+        // [120] Programa NÃO está em V[1][n].
+        printf("REJEITADA: Programa nao pertence a V[1][%d]\n", ntokens);
+        // [121] A tabela não será mais usada: libera a memória.
+        libera_cyk();
+        // [122] ETAPA 5: roda o Earley só para mostrar ONDE a entrada parou de fazer sentido. Não
+        //      muda a decisão.
+        diagnostico_sintatico(linhas, linha_fim);
+        // [123] Termina com 1 = rejeitado.
+        return 1;
+    } // fim: else
 
-    if(mostrar_arvore){ // [original L126] A entrada já foi aceita; imprime a árvore somente quando -a foi solicitado.
-        printf("\nARVORE DE DERIVACAO\n"); // [original L127] Escreve esta informação na tela. %s recebe texto; %d recebe inteiro; \n é quebra de linha.
-        imprime_arvore(0, 1, ntokens, 0); // [original L128] ENTRE em cyk.c: começa em Programa (código 0), token 1, entrada inteira e recuo 0.
-    } // [original L129] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+    // [126] Só chega aqui se foi aceito. Com -a, mostra a árvore.
+    if(mostrar_arvore){
+        // [127] Título da árvore.
+        printf("\nARVORE DE DERIVACAO\n");
+        // [128] Começa no símbolo 0 (Programa), no token 1, cobrindo os ntokens tokens, com recuo
+        //      0.
+        imprime_arvore(0, 1, ntokens, 0);
+    } // fim: if(mostrar_arvore)
 
-    libera_cyk(); // [original L131] ENTRE em cyk.c > libera_cyk: devolve a memória da tabela ao sistema.
+    // [131] Libera a memória da tabela do CYK.
+    libera_cyk();
 
-    return 0; // [original L133] O coordenador termina avisando ao terminal: entrada aceita.
-} // [original L134] Fim deste bloco; o fluxo segue a condição, repetição ou retorno da função que o abriu.
+    // [133] Termina com 0 = aceito.
+    return 0;
+} // fim: int main (int argc, char *argv[])

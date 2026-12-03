@@ -11,7 +11,7 @@ Arquivos
 Compilar
   Windows: COMPILAR.bat
   macOS/Linux: make
-  manualmente: gcc -std=c11 -Wall -Wextra -O2 -o main main.c gramatica.c cyk.c diagnostico.c lex.yy.c
+  manualmente: gcc -std=gnu99 -Wall -Wextra -O2 -o main main.c gramatica.c cyk.c diagnostico.c lex.yy.c
 
   So precisa rodar o flex (RUN FLEX.bat no Windows ou make flex no macOS/Linux)
   se alterar o pascal.l. O lex.yy.c pronto faz parte da entrega.

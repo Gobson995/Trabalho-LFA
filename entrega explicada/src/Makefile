@@ -1,8 +1,8 @@
 # CÓPIA DE ESTUDO: veja também ../COMANDOS_EXPLICADOS.md.
 # Compilador C padrão; ?= só atribui se a variável não tiver sido configurada.
 CC ?= cc
-# C11, avisos adicionais e otimização; não modifica a gramática.
-CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -O2
+# gnu99: aceita 'for (int i...)' até no GCC antigo do Code::Blocks; avisos e otimização.
+CFLAGS ?= -std=gnu99 -Wall -Wextra -Wpedantic -O2
 
 # Nome do executável que esta cópia de estudo vai produzir.
 TARGET = main
