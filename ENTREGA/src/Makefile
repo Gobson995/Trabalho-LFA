@@ -1,5 +1,5 @@
 CC ?= cc
-CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -O2
+CFLAGS ?= -std=gnu11 -Wall -Wextra -Wpedantic -O2
 
 TARGET = main
 SOURCES = main.c gramatica.c cyk.c diagnostico.c lex.yy.c

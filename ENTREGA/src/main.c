@@ -61,8 +61,8 @@ int main (int argc, char *argv[]){
         if(token == T_ERRO){
             printf("\nErro lexico na linha %d: '%s' nao pertence a linguagem\n", yylineno, yytext);
             printf("REJEITADA\n");
-            yylex_destroy();
             fclose(yyin);
+            yylex_destroy();
             return 1;
         }
 
@@ -82,8 +82,8 @@ int main (int argc, char *argv[]){
         if(ntokens == MAX_TOKENS){
 
             printf("Arquivo muito grande\n");
-            yylex_destroy();
             fclose(yyin);
+            yylex_destroy();
             return 2;
 
         }
@@ -98,8 +98,8 @@ int main (int argc, char *argv[]){
     }
 
     int linha_fim = yylineno;
-    yylex_destroy();
     fclose(yyin);
+    yylex_destroy();
 
     if(ntokens == 0){
 
